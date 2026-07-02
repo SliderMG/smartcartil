@@ -416,7 +416,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-base font-extrabold leading-tight text-foreground">
-                רשימת קניות
+                קניה חכמה
               </h1>
               <p className="truncate text-xs text-muted-foreground">שלום, {displayName}</p>
             </div>
