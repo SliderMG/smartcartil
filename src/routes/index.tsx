@@ -673,6 +673,63 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
         </DialogContent>
       </Dialog>
 
+      {/* Family invite */}
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent dir="rtl" className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              עגלה משפחתית
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-sm">
+            <p className="text-muted-foreground leading-relaxed">
+              שלח את הקישור לבן/בת משפחה. אחרי שהם יתחברו, הרשימה תהיה משותפת ותתעדכן בזמן אמת אצל כולם.
+            </p>
+
+            <div className="rounded-2xl border border-border/60 bg-muted/40 p-3">
+              {inviteLoading || !inviteToken ? (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>יוצרים קישור...</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Link2 className="h-4 w-4 shrink-0 text-primary" />
+                  <div dir="ltr" className="min-w-0 flex-1 truncate text-xs font-mono text-foreground/80">
+                    {inviteUrl}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                onClick={handleCopyInvite}
+                disabled={!inviteToken}
+                variant="secondary"
+                className="h-11 rounded-xl gap-1.5 font-semibold"
+              >
+                <Copy className="h-4 w-4" />
+                העתק קישור
+              </Button>
+              <Button
+                onClick={handleShareInvite}
+                disabled={!inviteToken}
+                className="h-11 rounded-xl gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
+              >
+                <Share2 className="h-4 w-4" />
+                שתף בוואטסאפ
+              </Button>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              הקישור בתוקף ל־30 יום. כל מי שיפתח אותו ויתחבר יצטרף אוטומטית לעגלה שלך.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Coupons */}
       <CouponsSheet open={couponsOpen} onOpenChange={setCouponsOpen} />
     </div>
