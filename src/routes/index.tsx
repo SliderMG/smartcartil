@@ -14,7 +14,10 @@ import {
   Loader2,
   Sparkles,
   Download,
+  Share2,
+  Ticket,
 } from "lucide-react";
+import { CouponsSheet } from "@/components/coupons-sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
