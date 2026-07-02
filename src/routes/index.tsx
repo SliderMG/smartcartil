@@ -106,8 +106,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Item | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
+  const { canInstall, showIOSHint, showInstallButton, isIOS, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+
   const [couponsOpen, setCouponsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteToken, setInviteToken] = useState<string | null>(null);
@@ -309,10 +311,13 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const handleInstall = async () => {
     if (canInstall) {
       await promptInstall();
-    } else if (showIOSHint) {
+    } else if (isIOS || showIOSHint) {
       setIosOpen(true);
+    } else {
+      setManualOpen(true);
     }
   };
+
 
   const buildShareText = () => {
     const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? "";
@@ -433,7 +438,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               <Ticket className="h-4 w-4" />
               <span className="hidden sm:inline">קופונים</span>
             </Button>
-            {(canInstall || showIOSHint) && (
+            {showInstallButton && (
               <Button
                 onClick={handleInstall}
                 size="sm"
@@ -441,10 +446,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
                 className="rounded-full h-9 px-3 gap-1.5 font-semibold"
               >
                 <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">התקן כאפליקציה</span>
-                <span className="sm:hidden">התקנה</span>
+                <span>התקן כאפליקציה</span>
               </Button>
             )}
+
             <Button
               onClick={handleSignOut}
               size="sm"
@@ -672,6 +677,31 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Manual install hint (Android/desktop without prompt event) */}
+      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+        <DialogContent dir="rtl" className="max-w-[calc(100vw-2rem)] sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>התקנה כאפליקציה</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-foreground">
+            <p>כדי להתקין את האפליקציה במסך הבית:</p>
+            <ol className="list-decimal space-y-2 pr-5">
+              <li>פתח את תפריט הדפדפן (שלוש נקודות בפינה העליונה).</li>
+              <li>בחר <b>"הוסף למסך הבית"</b> / <b>"התקן אפליקציה"</b>.</li>
+              <li>אשר את שם האפליקציה ולחץ <b>הוסף</b> / <b>התקן</b>.</li>
+            </ol>
+            <p className="text-muted-foreground text-xs">
+              אם האפשרות לא מופיעה, נסה לרענן את הדף ולגלוש בו מספר שניות — הדפדפן מציע התקנה רק לאחר שימוש קצר.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setManualOpen(false)} className="w-full">הבנתי</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
 
       {/* Family invite */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
