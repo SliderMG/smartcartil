@@ -678,6 +678,31 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
         </DialogContent>
       </Dialog>
 
+      {/* Manual install hint (Android/desktop without prompt event) */}
+      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+        <DialogContent dir="rtl" className="max-w-[calc(100vw-2rem)] sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>התקנה כאפליקציה</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-foreground">
+            <p>כדי להתקין את האפליקציה במסך הבית:</p>
+            <ol className="list-decimal space-y-2 pr-5">
+              <li>פתח את תפריט הדפדפן (שלוש נקודות בפינה העליונה).</li>
+              <li>בחר <b>"הוסף למסך הבית"</b> / <b>"התקן אפליקציה"</b>.</li>
+              <li>אשר את שם האפליקציה ולחץ <b>הוסף</b> / <b>התקן</b>.</li>
+            </ol>
+            <p className="text-muted-foreground text-xs">
+              אם האפשרות לא מופיעה, נסה לרענן את הדף ולגלוש בו מספר שניות — הדפדפן מציע התקנה רק לאחר שימוש קצר.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setManualOpen(false)} className="w-full">הבנתי</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+
       {/* Family invite */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent dir="rtl" className="max-w-[calc(100vw-2rem)] sm:max-w-sm overflow-hidden">
