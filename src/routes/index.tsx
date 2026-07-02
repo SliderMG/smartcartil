@@ -16,10 +16,13 @@ import {
   Download,
   Share2,
   Ticket,
+  Users,
+  Link2,
 } from "lucide-react";
 import { CouponsSheet } from "@/components/coupons-sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
+import { useHousehold } from "@/hooks/use-household";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,9 +109,60 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
   const [couponsOpen, setCouponsOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+
+  const { data: householdId } = useHousehold(true);
+
+  // Accept a pending invite stored before sign-in
+  useEffect(() => {
+    if (!householdId) return;
+    let pending: string | null = null;
+    try {
+      pending = sessionStorage.getItem("pending_household_invite");
+    } catch {
+      pending = null;
+    }
+    if (!pending) return;
+    (async () => {
+      const { error } = await supabase.rpc("accept_household_invite", { _token: pending });
+      try {
+        sessionStorage.removeItem("pending_household_invite");
+      } catch {
+        // ignore
+      }
+      if (error) {
+        toast.error("הקישור לא תקין או שפג תוקפו");
+        return;
+      }
+      toast.success("הצטרפת לעגלה המשפחתית 🎉");
+      qc.invalidateQueries({ queryKey: ["household"] });
+      qc.invalidateQueries({ queryKey: ["items"] });
+    })();
+  }, [householdId, qc]);
+
+  // Realtime sync between household members
+  useEffect(() => {
+    if (!householdId) return;
+    const channel = supabase
+      .channel(`items:${householdId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "shopping_items", filter: `household_id=eq.${householdId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["items"] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [householdId, qc]);
 
   const { data: items = [], isLoading } = useQuery({
-    queryKey: ["items"],
+    queryKey: ["items", householdId],
+    enabled: !!householdId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("shopping_items")
@@ -120,12 +174,15 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     },
   });
 
+
   const addMut = useMutation({
     mutationFn: async (payload: { name: string; quantity: string; note: string; category: Category }) => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("not authenticated");
+      if (!householdId) throw new Error("household not ready");
       const { error } = await supabase.from("shopping_items").insert({
         user_id: u.user.id,
+        household_id: householdId,
         category: payload.category,
         name: payload.name.trim(),
         quantity: payload.quantity.trim() || null,
@@ -191,8 +248,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     mutationFn: async ({ item, toCategory }: { item: Item; toCategory: Category }) => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("not authenticated");
+      if (!householdId) throw new Error("household not ready");
       const { error } = await supabase.from("shopping_items").insert({
         user_id: u.user.id,
+        household_id: householdId,
         category: toCategory,
         name: item.name,
         quantity: item.quantity,
@@ -291,6 +350,45 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     );
   };
 
+  const inviteUrl = inviteToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/join/${inviteToken}` : "";
+
+  const handleCreateInvite = async () => {
+    setInviteLoading(true);
+    try {
+      const { data, error } = await supabase.rpc("create_household_invite");
+      if (error) throw error;
+      setInviteToken(data as string);
+    } catch {
+      toast.error("לא הצלחנו ליצור קישור. נסה שוב.");
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      toast.success("הקישור הועתק ✅");
+    } catch {
+      toast.error("לא הצלחנו להעתיק");
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (!inviteUrl) return;
+    const text = `הצטרפו לעגלת הקניות המשפחתית שלי 🛒\n${inviteUrl}`;
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({ title: "עגלה משפחתית", text, url: inviteUrl });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+
   const displayName = userName || userEmail.split("@")[0];
   const hasSomethingToShare = filtered.some((i) => !i.is_purchased);
 
@@ -311,7 +409,20 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Button
+              onClick={() => {
+                setInviteOpen(true);
+                if (!inviteToken) void handleCreateInvite();
+              }}
+              size="sm"
+              variant="secondary"
+              className="rounded-full h-9 px-3 gap-1.5 font-semibold"
+              aria-label="הזמן בני משפחה"
+            >
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">הזמן בני משפחה</span>
+            </Button>
             <Button
               onClick={() => setCouponsOpen(true)}
               size="sm"
@@ -320,7 +431,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               aria-label="קופונים"
             >
               <Ticket className="h-4 w-4" />
-              <span className="hidden xs:inline sm:inline">קופונים</span>
+              <span className="hidden sm:inline">קופונים</span>
             </Button>
             {(canInstall || showIOSHint) && (
               <Button
@@ -559,6 +670,63 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           <DialogFooter>
             <Button onClick={() => setIosOpen(false)} className="w-full">הבנתי</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Family invite */}
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent dir="rtl" className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              עגלה משפחתית
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-sm">
+            <p className="text-muted-foreground leading-relaxed">
+              שלח את הקישור לבן/בת משפחה. אחרי שהם יתחברו, הרשימה תהיה משותפת ותתעדכן בזמן אמת אצל כולם.
+            </p>
+
+            <div className="rounded-2xl border border-border/60 bg-muted/40 p-3">
+              {inviteLoading || !inviteToken ? (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>יוצרים קישור...</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Link2 className="h-4 w-4 shrink-0 text-primary" />
+                  <div dir="ltr" className="min-w-0 flex-1 truncate text-xs font-mono text-foreground/80">
+                    {inviteUrl}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                onClick={handleCopyInvite}
+                disabled={!inviteToken}
+                variant="secondary"
+                className="h-11 rounded-xl gap-1.5 font-semibold"
+              >
+                <Copy className="h-4 w-4" />
+                העתק קישור
+              </Button>
+              <Button
+                onClick={handleShareInvite}
+                disabled={!inviteToken}
+                className="h-11 rounded-xl gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
+              >
+                <Share2 className="h-4 w-4" />
+                שתף בוואטסאפ
+              </Button>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              הקישור בתוקף ל־30 יום. כל מי שיפתח אותו ויתחבר יצטרף אוטומטית לעגלה שלך.
+            </p>
+          </div>
         </DialogContent>
       </Dialog>
 
