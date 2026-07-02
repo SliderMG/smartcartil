@@ -561,6 +561,9 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Coupons */}
+      <CouponsSheet open={couponsOpen} onOpenChange={setCouponsOpen} />
     </div>
   );
 }
