@@ -350,6 +350,45 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     );
   };
 
+  const inviteUrl = inviteToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/join/${inviteToken}` : "";
+
+  const handleCreateInvite = async () => {
+    setInviteLoading(true);
+    try {
+      const { data, error } = await supabase.rpc("create_household_invite");
+      if (error) throw error;
+      setInviteToken(data as string);
+    } catch {
+      toast.error("לא הצלחנו ליצור קישור. נסה שוב.");
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      toast.success("הקישור הועתק ✅");
+    } catch {
+      toast.error("לא הצלחנו להעתיק");
+    }
+  };
+
+  const handleShareInvite = async () => {
+    if (!inviteUrl) return;
+    const text = `הצטרפו לעגלת הקניות המשפחתית שלי 🛒\n${inviteUrl}`;
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({ title: "עגלה משפחתית", text, url: inviteUrl });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+
   const displayName = userName || userEmail.split("@")[0];
   const hasSomethingToShare = filtered.some((i) => !i.is_purchased);
 
