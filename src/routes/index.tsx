@@ -105,6 +105,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [confirmClear, setConfirmClear] = useState(false);
   const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
+  const [couponsOpen, setCouponsOpen] = useState(false);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["items"],
