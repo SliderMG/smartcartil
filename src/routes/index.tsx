@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -18,12 +18,16 @@ import {
   Ticket,
   Users,
   Link2,
+  ShieldCheck,
 } from "lucide-react";
+
 import { CouponsSheet } from "@/components/coupons-sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useHousehold } from "@/hooks/use-household";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { useIsAdmin } from "@/hooks/use-is-admin";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -116,6 +120,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [inviteLoading, setInviteLoading] = useState(false);
 
   const { data: householdId } = useHousehold(true);
+  const { user: currentUser } = useAuthUser();
+  const { data: isAdmin } = useIsAdmin(currentUser?.id);
+
+
 
   // Accept a pending invite stored before sign-in
   useEffect(() => {
@@ -415,7 +423,23 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {isAdmin && (
+              <Button
+                asChild
+                size="sm"
+                variant="secondary"
+                className="rounded-full h-9 px-3 gap-1.5 font-semibold bg-primary/10 text-primary hover:bg-primary/20"
+                aria-label="פאנל ניהול"
+                title="פאנל ניהול"
+              >
+                <Link to="/admin">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span className="hidden sm:inline">פאנל ניהול</span>
+                </Link>
+              </Button>
+            )}
             <Button
+
               onClick={() => {
                 setInviteOpen(true);
                 if (!inviteToken) void handleCreateInvite();
