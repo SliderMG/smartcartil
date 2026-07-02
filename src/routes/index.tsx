@@ -14,7 +14,10 @@ import {
   Loader2,
   Sparkles,
   Download,
+  Share2,
+  Ticket,
 } from "lucide-react";
+import { CouponsSheet } from "@/components/coupons-sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
@@ -102,6 +105,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [confirmClear, setConfirmClear] = useState(false);
   const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
+  const [couponsOpen, setCouponsOpen] = useState(false);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["items"],
@@ -251,7 +255,44 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     }
   };
 
+  const buildShareText = () => {
+    const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? "";
+    const list = filtered.filter((i) => !i.is_purchased);
+    if (list.length === 0) return "";
+    const lines = list.map((i) => {
+      const parts = [i.name];
+      if (i.quantity) parts.push(`(${i.quantity})`);
+      if (i.note) parts.push(`— ${i.note}`);
+      return `• ${parts.join(" ")}`;
+    });
+    return `🛒 רשימת קניות — ${catLabel}\n\n${lines.join("\n")}\n\nנשלח מ״רשימת קניות חכמה״`;
+  };
+
+  const handleShare = async () => {
+    const text = buildShareText();
+    if (!text) {
+      toast.error("אין מוצרים לשיתוף");
+      return;
+    }
+    const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? "";
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({ title: `רשימת קניות — ${catLabel}`, text });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+        // fall through to WhatsApp
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   const displayName = userName || userEmail.split("@")[0];
+  const hasSomethingToShare = filtered.some((i) => !i.is_purchased);
 
   return (
     <div className="min-h-screen pb-24">
@@ -271,6 +312,16 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           </div>
 
           <div className="flex items-center gap-2">
+            <Button
+              onClick={() => setCouponsOpen(true)}
+              size="sm"
+              variant="secondary"
+              className="rounded-full h-9 px-3 gap-1.5 font-semibold"
+              aria-label="קופונים"
+            >
+              <Ticket className="h-4 w-4" />
+              <span className="hidden xs:inline sm:inline">קופונים</span>
+            </Button>
             {(canInstall || showIOSHint) && (
               <Button
                 onClick={handleInstall}
@@ -280,7 +331,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               >
                 <Download className="h-4 w-4" />
                 <span className="hidden sm:inline">התקן כאפליקציה</span>
-                <span className="sm:hidden">התקן כאפליקציה</span>
+                <span className="sm:hidden">התקנה</span>
               </Button>
             )}
             <Button
@@ -386,11 +437,23 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           )}
         </div>
 
-        <div className="mt-3 flex items-center gap-2 px-1 text-sm">
-          <Sparkles className="h-4 w-4 text-primary" />
-          <span className="text-muted-foreground">
-            נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
-          </span>
+        <div className="mt-3 flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 text-sm">
+            <Sparkles className="h-4 w-4 text-primary" />
+            <span className="text-muted-foreground">
+              נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
+            </span>
+          </div>
+          {hasSomethingToShare && (
+            <Button
+              onClick={handleShare}
+              size="sm"
+              className="h-9 rounded-full gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
+            >
+              <Share2 className="h-4 w-4" />
+              <span>שתף רשימה</span>
+            </Button>
+          )}
         </div>
 
         {/* List */}
@@ -498,6 +561,9 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Coupons */}
+      <CouponsSheet open={couponsOpen} onOpenChange={setCouponsOpen} />
     </div>
   );
 }
