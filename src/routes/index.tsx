@@ -437,11 +437,23 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           )}
         </div>
 
-        <div className="mt-3 flex items-center gap-2 px-1 text-sm">
-          <Sparkles className="h-4 w-4 text-primary" />
-          <span className="text-muted-foreground">
-            נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
-          </span>
+        <div className="mt-3 flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 text-sm">
+            <Sparkles className="h-4 w-4 text-primary" />
+            <span className="text-muted-foreground">
+              נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
+            </span>
+          </div>
+          {hasSomethingToShare && (
+            <Button
+              onClick={handleShare}
+              size="sm"
+              className="h-9 rounded-full gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
+            >
+              <Share2 className="h-4 w-4" />
+              <span>שתף רשימה</span>
+            </Button>
+          )}
         </div>
 
         {/* List */}
