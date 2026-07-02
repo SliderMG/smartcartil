@@ -370,7 +370,20 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Button
+              onClick={() => {
+                setInviteOpen(true);
+                if (!inviteToken) void handleCreateInvite();
+              }}
+              size="sm"
+              variant="secondary"
+              className="rounded-full h-9 px-3 gap-1.5 font-semibold"
+              aria-label="הזמן בני משפחה"
+            >
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">הזמן בני משפחה</span>
+            </Button>
             <Button
               onClick={() => setCouponsOpen(true)}
               size="sm"
@@ -379,7 +392,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               aria-label="קופונים"
             >
               <Ticket className="h-4 w-4" />
-              <span className="hidden xs:inline sm:inline">קופונים</span>
+              <span className="hidden sm:inline">קופונים</span>
             </Button>
             {(canInstall || showIOSHint) && (
               <Button
