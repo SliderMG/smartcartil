@@ -438,7 +438,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               <Ticket className="h-4 w-4" />
               <span className="hidden sm:inline">קופונים</span>
             </Button>
-            {(canInstall || showIOSHint) && (
+            {showInstallButton && (
               <Button
                 onClick={handleInstall}
                 size="sm"
@@ -446,10 +446,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
                 className="rounded-full h-9 px-3 gap-1.5 font-semibold"
               >
                 <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">התקן כאפליקציה</span>
-                <span className="sm:hidden">התקנה</span>
+                <span>התקן כאפליקציה</span>
               </Button>
             )}
+
             <Button
               onClick={handleSignOut}
               size="sm"
