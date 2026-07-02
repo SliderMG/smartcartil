@@ -106,8 +106,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Item | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
+  const { canInstall, showIOSHint, showInstallButton, isIOS, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+
   const [couponsOpen, setCouponsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteToken, setInviteToken] = useState<string | null>(null);
