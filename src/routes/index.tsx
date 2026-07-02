@@ -248,8 +248,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     mutationFn: async ({ item, toCategory }: { item: Item; toCategory: Category }) => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("not authenticated");
+      if (!householdId) throw new Error("household not ready");
       const { error } = await supabase.from("shopping_items").insert({
         user_id: u.user.id,
+        household_id: householdId,
         category: toCategory,
         name: item.name,
         quantity: item.quantity,
