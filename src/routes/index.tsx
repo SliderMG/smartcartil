@@ -1,24 +1,657 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  ShoppingCart,
+  Plus,
+  Search,
+  Check,
+  Trash2,
+  Pencil,
+  LogOut,
+  Copy,
+  Loader2,
+  Sparkles,
+  Download,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuthUser } from "@/hooks/use-auth-user";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  component: HomePage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+type Category = "market" | "supermarket" | "general";
+
+type Item = {
+  id: string;
+  user_id: string;
+  category: Category;
+  name: string;
+  quantity: string | null;
+  note: string | null;
+  is_purchased: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+const CATEGORIES: { key: Category; label: string; emoji: string }[] = [
+  { key: "market", label: "שוק", emoji: "🥬" },
+  { key: "supermarket", label: "סופר", emoji: "🛒" },
+  { key: "general", label: "כללי", emoji: "🧺" },
+];
+
+function HomePage() {
+  const { user, loading } = useAuthUser();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && !user) navigate({ to: "/auth", replace: true });
+  }, [loading, user, navigate]);
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">טוען את הרשימה שלך...</p>
+      </div>
+    );
+  }
+
+  return <ShoppingApp userEmail={user.email ?? ""} userName={user.user_metadata?.name ?? user.user_metadata?.full_name ?? ""} />;
+}
+
+function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: string }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [category, setCategory] = useState<Category>("market");
+  const [newName, setNewName] = useState("");
+  const [newQty, setNewQty] = useState("");
+  const [newNote, setNewNote] = useState("");
+  const [search, setSearch] = useState("");
+  const [editItem, setEditItem] = useState<Item | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Item | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
+  const [iosOpen, setIosOpen] = useState(false);
+
+  const { data: items = [], isLoading } = useQuery({
+    queryKey: ["items"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("shopping_items")
+        .select("*")
+        .order("is_purchased", { ascending: true })
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as Item[];
+    },
+  });
+
+  const addMut = useMutation({
+    mutationFn: async (payload: { name: string; quantity: string; note: string; category: Category }) => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("not authenticated");
+      const { error } = await supabase.from("shopping_items").insert({
+        user_id: u.user.id,
+        category: payload.category,
+        name: payload.name.trim(),
+        quantity: payload.quantity.trim() || null,
+        note: payload.note.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["items"] });
+      toast.success("המוצר נוסף");
+      setNewName("");
+      setNewQty("");
+      setNewNote("");
+    },
+    onError: () => toast.error("שגיאה בהוספת המוצר"),
+  });
+
+  const toggleMut = useMutation({
+    mutationFn: async (item: Item) => {
+      const { error } = await supabase
+        .from("shopping_items")
+        .update({ is_purchased: !item.is_purchased })
+        .eq("id", item.id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["items"] }),
+    onError: () => toast.error("שגיאה בעדכון"),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("shopping_items").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["items"] });
+      toast.success("המוצר נמחק");
+    },
+    onError: () => toast.error("שגיאה במחיקה"),
+  });
+
+  const editMut = useMutation({
+    mutationFn: async (payload: { id: string; name: string; quantity: string; note: string }) => {
+      const { error } = await supabase
+        .from("shopping_items")
+        .update({
+          name: payload.name.trim(),
+          quantity: payload.quantity.trim() || null,
+          note: payload.note.trim() || null,
+        })
+        .eq("id", payload.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["items"] });
+      toast.success("השינויים נשמרו");
+      setEditItem(null);
+    },
+    onError: () => toast.error("שגיאה בעדכון"),
+  });
+
+  const duplicateMut = useMutation({
+    mutationFn: async ({ item, toCategory }: { item: Item; toCategory: Category }) => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("not authenticated");
+      const { error } = await supabase.from("shopping_items").insert({
+        user_id: u.user.id,
+        category: toCategory,
+        name: item.name,
+        quantity: item.quantity,
+        note: item.note,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["items"] });
+      toast.success("המוצר שוכפל");
+    },
+    onError: () => toast.error("שגיאה בשכפול"),
+  });
+
+  const clearPurchasedMut = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("shopping_items")
+        .delete()
+        .eq("category", category)
+        .eq("is_purchased", true);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["items"] });
+      toast.success("המוצרים שנקנו נוקו");
+      setConfirmClear(false);
+    },
+    onError: () => toast.error("שגיאה בניקוי"),
+  });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items
+      .filter((i) => i.category === category)
+      .filter((i) => (q ? i.name.toLowerCase().includes(q) || (i.note ?? "").toLowerCase().includes(q) : true));
+  }, [items, category, search]);
+
+  const remaining = filtered.filter((i) => !i.is_purchased).length;
+  const purchased = filtered.filter((i) => i.is_purchased).length;
+
+  const handleAdd = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!newName.trim()) return;
+    addMut.mutate({ name: newName, quantity: newQty, note: newNote, category });
+  };
+
+  const handleSignOut = async () => {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+
+  const handleInstall = async () => {
+    if (canInstall) {
+      await promptInstall();
+    } else if (showIOSHint) {
+      setIosOpen(true);
+    }
+  };
+
+  const displayName = userName || userEmail.split("@")[0];
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
+    <div className="min-h-screen pb-24">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[image:var(--gradient-primary)]">
+              <ShoppingCart className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-extrabold leading-tight text-foreground">
+                רשימת קניות
+              </h1>
+              <p className="truncate text-xs text-muted-foreground">שלום, {displayName}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {(canInstall || showIOSHint) && (
+              <Button
+                onClick={handleInstall}
+                size="sm"
+                variant="secondary"
+                className="rounded-full h-9 px-3 gap-1.5 font-semibold"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">התקן כאפליקציה</span>
+                <span className="sm:hidden">התקן כאפליקציה</span>
+              </Button>
+            )}
+            <Button
+              onClick={handleSignOut}
+              size="sm"
+              variant="ghost"
+              className="rounded-full h-9 w-9 p-0"
+              aria-label="התנתקות"
+              title="התנתקות"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl px-4 pt-4">
+        {/* Category tabs */}
+        <div className="grid grid-cols-3 gap-2 rounded-2xl bg-card p-1.5 shadow-[var(--shadow-card)] border border-border/60">
+          {CATEGORIES.map((c) => {
+            const active = category === c.key;
+            return (
+              <button
+                key={c.key}
+                onClick={() => setCategory(c.key)}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2.5 text-sm font-semibold transition-all",
+                  active
+                    ? "bg-[image:var(--gradient-primary)] text-primary-foreground shadow-md"
+                    : "text-foreground/70 hover:bg-muted"
+                )}
+              >
+                <span className="text-lg leading-none">{c.emoji}</span>
+                <span>{c.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Add form */}
+        <form
+          onSubmit={handleAdd}
+          className="mt-4 rounded-2xl bg-card p-3 shadow-[var(--shadow-card)] border border-border/60"
+        >
+          <div className="flex gap-2">
+            <Input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="מה צריך לקנות?"
+              className="h-12 rounded-xl text-base bg-background"
+            />
+            <Button
+              type="submit"
+              disabled={!newName.trim() || addMut.isPending}
+              className="h-12 w-12 shrink-0 rounded-xl p-0"
+              aria-label="הוסף מוצר"
+            >
+              {addMut.isPending ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <Plus className="h-5 w-5" strokeWidth={2.5} />
+              )}
+            </Button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Input
+              value={newQty}
+              onChange={(e) => setNewQty(e.target.value)}
+              placeholder="כמות (2 ק״ג)"
+              className="h-11 rounded-xl text-sm bg-background"
+            />
+            <Input
+              value={newNote}
+              onChange={(e) => setNewNote(e.target.value)}
+              placeholder="הערה (אם יש מבצע)"
+              className="h-11 rounded-xl text-sm bg-background"
+            />
+          </div>
+        </form>
+
+        {/* Search + summary */}
+        <div className="mt-4 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="חיפוש ברשימה"
+              className="h-11 rounded-xl pr-10 bg-card"
+            />
+          </div>
+          {purchased > 0 && (
+            <Button
+              onClick={() => setConfirmClear(true)}
+              variant="ghost"
+              size="sm"
+              className="h-11 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span className="mr-1 hidden sm:inline">נקה מוצרים שנקנו</span>
+              <span className="mr-1 sm:hidden">נקה</span>
+            </Button>
+          )}
+        </div>
+
+        <div className="mt-3 flex items-center gap-2 px-1 text-sm">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <span className="text-muted-foreground">
+            נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
+          </span>
+        </div>
+
+        {/* List */}
+        <ul className="mt-3 space-y-2">
+          {isLoading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : filtered.length === 0 ? (
+            <li className="rounded-2xl bg-card p-8 text-center border border-dashed border-border">
+              <div className="text-4xl">🧺</div>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {search ? "לא נמצאו מוצרים" : "אין עדיין מוצרים כאן"}
+              </p>
+              {!search && (
+                <p className="mt-1 text-xs text-muted-foreground/80">
+                  הוסף מוצר כדי להתחיל
+                </p>
+              )}
+            </li>
+          ) : (
+            filtered.map((item) => (
+              <ItemRow
+                key={item.id}
+                item={item}
+                onToggle={() => toggleMut.mutate(item)}
+                onDelete={() => setConfirmDelete(item)}
+                onEdit={() => setEditItem(item)}
+                onDuplicate={(target) => duplicateMut.mutate({ item, toCategory: target })}
+              />
+            ))
+          )}
+        </ul>
+      </main>
+
+      {/* Delete confirm */}
+      <AlertDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>למחוק את המוצר?</AlertDialogTitle>
+            <AlertDialogDescription>
+              המוצר "{confirmDelete?.name}" יימחק מהרשימה.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>ביטול</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => confirmDelete && deleteMut.mutate(confirmDelete.id)}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              מחק
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Clear purchased confirm */}
+      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>לנקות מוצרים שנקנו?</AlertDialogTitle>
+            <AlertDialogDescription>
+              כל המוצרים שסומנו כנקנו בקטגוריה זו יימחקו.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>ביטול</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => clearPurchasedMut.mutate()}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              נקה
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Edit dialog */}
+      <EditDialog
+        item={editItem}
+        onClose={() => setEditItem(null)}
+        onSave={(payload) => editMut.mutate(payload)}
+        saving={editMut.isPending}
       />
+
+      {/* iOS install hint */}
+      <Dialog open={iosOpen} onOpenChange={setIosOpen}>
+        <DialogContent dir="rtl" className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>התקנה באייפון</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-foreground">
+            <p>כדי להתקין את האפליקציה במסך הבית של האייפון:</p>
+            <ol className="list-decimal space-y-2 pr-5">
+              <li>לחץ על כפתור השיתוף בסאפרי (הריבוע עם החץ למעלה).</li>
+              <li>גלול מטה ובחר <b>"הוסף למסך הבית"</b> / "Add to Home Screen".</li>
+              <li>אשר את שם האפליקציה ולחץ <b>הוסף</b>.</li>
+            </ol>
+            <p className="text-muted-foreground text-xs">
+              האייקון יופיע במסך הבית והאפליקציה תיפתח במסך מלא כמו אפליקציה רגילה.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setIosOpen(false)} className="w-full">הבנתי</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function ItemRow({
+  item,
+  onToggle,
+  onDelete,
+  onEdit,
+  onDuplicate,
+}: {
+  item: Item;
+  onToggle: () => void;
+  onDelete: () => void;
+  onEdit: () => void;
+  onDuplicate: (target: Category) => void;
+}) {
+  const otherCategories = CATEGORIES.filter((c) => c.key !== item.category);
+  return (
+    <li
+      className={cn(
+        "group flex items-center gap-3 rounded-2xl bg-card p-3 shadow-[var(--shadow-card)] border border-border/60 transition-all",
+        item.is_purchased && "opacity-60"
+      )}
+    >
+      <button
+        onClick={onToggle}
+        aria-label={item.is_purchased ? "הסר סימון" : "סמן כנקנה"}
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-all",
+          item.is_purchased
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-background hover:border-primary"
+        )}
+      >
+        {item.is_purchased && <Check className="h-5 w-5" strokeWidth={3} />}
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <div
+          className={cn(
+            "truncate text-base font-semibold text-foreground",
+            item.is_purchased && "line-through decoration-2 text-muted-foreground"
+          )}
+        >
+          {item.name}
+        </div>
+        {(item.quantity || item.note) && (
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+            {item.quantity && (
+              <span className="inline-flex items-center rounded-full bg-primary-soft px-2 py-0.5 font-medium text-foreground/80">
+                {item.quantity}
+              </span>
+            )}
+            {item.note && <span className="truncate">{item.note}</span>}
+          </div>
+        )}
+      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-9 w-9 shrink-0 rounded-full p-0 text-muted-foreground"
+            aria-label="פעולות"
+          >
+            <MoreDots />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onClick={onEdit}>
+            <Pencil className="h-4 w-4" />
+            <span>ערוך</span>
+          </DropdownMenuItem>
+          {otherCategories.map((c) => (
+            <DropdownMenuItem key={c.key} onClick={() => onDuplicate(c.key)}>
+              <Copy className="h-4 w-4" />
+              <span>שכפל ל{c.label}</span>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+            <Trash2 className="h-4 w-4" />
+            <span>מחק</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}
+
+function MoreDots() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function EditDialog({
+  item,
+  onClose,
+  onSave,
+  saving,
+}: {
+  item: Item | null;
+  onClose: () => void;
+  onSave: (payload: { id: string; name: string; quantity: string; note: string }) => void;
+  saving: boolean;
+}) {
+  const [name, setName] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (item) {
+      setName(item.name);
+      setQuantity(item.quantity ?? "");
+      setNote(item.note ?? "");
+    }
+  }, [item]);
+
+  return (
+    <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent dir="rtl" className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>עריכת מוצר</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-muted-foreground">שם המוצר</label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-muted-foreground">כמות</label>
+            <Input value={quantity} onChange={(e) => setQuantity(e.target.value)} className="h-11 rounded-xl" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-muted-foreground">הערה</label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} className="h-11 rounded-xl" />
+          </div>
+        </div>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="ghost" onClick={onClose}>ביטול</Button>
+          <Button
+            onClick={() => item && name.trim() && onSave({ id: item.id, name, quantity, note })}
+            disabled={!name.trim() || saving}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "שמור"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
