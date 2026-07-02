@@ -109,9 +109,60 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const { canInstall, showIOSHint, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
   const [couponsOpen, setCouponsOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+
+  const { data: householdId } = useHousehold(true);
+
+  // Accept a pending invite stored before sign-in
+  useEffect(() => {
+    if (!householdId) return;
+    let pending: string | null = null;
+    try {
+      pending = sessionStorage.getItem("pending_household_invite");
+    } catch {
+      pending = null;
+    }
+    if (!pending) return;
+    (async () => {
+      const { error } = await supabase.rpc("accept_household_invite", { _token: pending });
+      try {
+        sessionStorage.removeItem("pending_household_invite");
+      } catch {
+        // ignore
+      }
+      if (error) {
+        toast.error("הקישור לא תקין או שפג תוקפו");
+        return;
+      }
+      toast.success("הצטרפת לעגלה המשפחתית 🎉");
+      qc.invalidateQueries({ queryKey: ["household"] });
+      qc.invalidateQueries({ queryKey: ["items"] });
+    })();
+  }, [householdId, qc]);
+
+  // Realtime sync between household members
+  useEffect(() => {
+    if (!householdId) return;
+    const channel = supabase
+      .channel(`items:${householdId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "shopping_items", filter: `household_id=eq.${householdId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["items"] });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [householdId, qc]);
 
   const { data: items = [], isLoading } = useQuery({
-    queryKey: ["items"],
+    queryKey: ["items", householdId],
+    enabled: !!householdId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("shopping_items")
@@ -122,6 +173,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       return data as Item[];
     },
   });
+
 
   const addMut = useMutation({
     mutationFn: async (payload: { name: string; quantity: string; note: string; category: Category }) => {
