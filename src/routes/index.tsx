@@ -16,10 +16,13 @@ import {
   Download,
   Share2,
   Ticket,
+  Users,
+  Link2,
 } from "lucide-react";
 import { CouponsSheet } from "@/components/coupons-sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
+import { useHousehold } from "@/hooks/use-household";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
