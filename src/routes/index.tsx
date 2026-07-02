@@ -120,7 +120,9 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [inviteLoading, setInviteLoading] = useState(false);
 
   const { data: householdId } = useHousehold(true);
-  const { data: isAdmin } = useIsAdmin(user?.id);
+  const { user: currentUser } = useAuthUser();
+  const { data: isAdmin } = useIsAdmin(currentUser?.id);
+
 
 
   // Accept a pending invite stored before sign-in
