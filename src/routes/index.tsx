@@ -311,10 +311,13 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const handleInstall = async () => {
     if (canInstall) {
       await promptInstall();
-    } else if (showIOSHint) {
+    } else if (isIOS || showIOSHint) {
       setIosOpen(true);
+    } else {
+      setManualOpen(true);
     }
   };
+
 
   const buildShareText = () => {
     const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? "";
