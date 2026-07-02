@@ -104,6 +104,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "רשימת קניות חכמה" },
+      { name: "description", content: "רשימת קניות חכמה שמארגנת את כל הקניות שלכם במקום אחד. צרו רשימות בקלות, שתפו עם בני המשפחה, עקבו אחר מוצרים וחסכו זמן בכל ביקור בסופר." },
+      { property: "og:description", content: "רשימת קניות חכמה שמארגנת את כל הקניות שלכם במקום אחד. צרו רשימות בקלות, שתפו עם בני המשפחה, עקבו אחר מוצרים וחסכו זמן בכל ביקור בסופר." },
+      { name: "twitter:description", content: "רשימת קניות חכמה שמארגנת את כל הקניות שלכם במקום אחד. צרו רשימות בקלות, שתפו עם בני המשפחה, עקבו אחר מוצרים וחסכו זמן בכל ביקור בסופר." },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/d0fae051-b5a0-480a-afc6-5c9e285466a6" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/d0fae051-b5a0-480a-afc6-5c9e285466a6" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
