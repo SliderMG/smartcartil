@@ -255,7 +255,44 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     }
   };
 
+  const buildShareText = () => {
+    const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? "";
+    const list = filtered.filter((i) => !i.is_purchased);
+    if (list.length === 0) return "";
+    const lines = list.map((i) => {
+      const parts = [i.name];
+      if (i.quantity) parts.push(`(${i.quantity})`);
+      if (i.note) parts.push(`— ${i.note}`);
+      return `• ${parts.join(" ")}`;
+    });
+    return `🛒 רשימת קניות — ${catLabel}\n\n${lines.join("\n")}\n\nנשלח מ״רשימת קניות חכמה״`;
+  };
+
+  const handleShare = async () => {
+    const text = buildShareText();
+    if (!text) {
+      toast.error("אין מוצרים לשיתוף");
+      return;
+    }
+    const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? "";
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({ title: `רשימת קניות — ${catLabel}`, text });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+        // fall through to WhatsApp
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   const displayName = userName || userEmail.split("@")[0];
+  const hasSomethingToShare = filtered.some((i) => !i.is_purchased);
 
   return (
     <div className="min-h-screen pb-24">
