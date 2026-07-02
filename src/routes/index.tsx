@@ -675,7 +675,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
 
       {/* Family invite */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent dir="rtl" className="max-w-sm">
+        <DialogContent dir="rtl" className="max-w-[calc(100vw-2rem)] sm:max-w-sm overflow-hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
@@ -687,19 +687,17 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               שלח את הקישור לבן/בת משפחה. אחרי שהם יתחברו, הרשימה תהיה משותפת ותתעדכן בזמן אמת אצל כולם.
             </p>
 
-            <div className="rounded-2xl border border-border/60 bg-muted/40 p-3">
+            <div className="flex items-center gap-2 rounded-2xl border border-border/60 bg-muted/40 p-3">
               {inviteLoading || !inviteToken ? (
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>יוצרים קישור...</span>
-                </div>
+                <>
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+                  <span className="text-muted-foreground">יוצרים קישור...</span>
+                </>
               ) : (
-                <div className="flex items-center gap-2">
+                <>
                   <Link2 className="h-4 w-4 shrink-0 text-primary" />
-                  <div dir="ltr" className="min-w-0 flex-1 truncate text-xs font-mono text-foreground/80">
-                    {inviteUrl}
-                  </div>
-                </div>
+                  <span className="text-foreground/80">הקישור מוכן — לחצו על "העתק קישור" או "שתף בוואטסאפ".</span>
+                </>
               )}
             </div>
 
