@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      coupons: {
+        Row: {
+          business_name: string
+          code: string | null
+          created_at: string
+          credit_amount: number | null
+          id: string
+          image_path: string | null
+          note: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          business_name: string
+          code?: string | null
+          created_at?: string
+          credit_amount?: number | null
+          id?: string
+          image_path?: string | null
+          note?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_name?: string
+          code?: string | null
+          created_at?: string
+          credit_amount?: number | null
+          id?: string
+          image_path?: string | null
+          note?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       shopping_items: {
         Row: {
           category: string
