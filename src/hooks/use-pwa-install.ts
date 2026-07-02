@@ -9,12 +9,15 @@ export function usePwaInstall() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
     const ua = window.navigator.userAgent.toLowerCase();
     const ios = /iphone|ipad|ipod/.test(ua);
+    const android = /android/.test(ua);
     setIsIOS(ios);
+    setIsAndroid(android);
 
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -39,6 +42,10 @@ export function usePwaInstall() {
 
   const canInstall = !!deferred && !installed && !isStandalone;
   const showIOSHint = isIOS && !isStandalone && !installed;
+  // Show button on Android/desktop even before beforeinstallprompt fires,
+  // so users always see "התקן כאפליקציה" and get manual instructions if needed.
+  const showManualHint = !isStandalone && !installed && !isIOS && !deferred;
+  const showInstallButton = canInstall || showIOSHint || showManualHint;
 
   const promptInstall = async () => {
     if (!deferred) return "unavailable" as const;
@@ -48,5 +55,15 @@ export function usePwaInstall() {
     return outcome;
   };
 
-  return { canInstall, showIOSHint, isStandalone, promptInstall };
+  return {
+    canInstall,
+    showIOSHint,
+    showManualHint,
+    showInstallButton,
+    isIOS,
+    isAndroid,
+    isStandalone,
+    promptInstall,
+  };
 }
+
