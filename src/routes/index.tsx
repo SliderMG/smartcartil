@@ -568,7 +568,7 @@ function ItemRow({
             <MoreDots />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" dir="rtl">
+        <DropdownMenuContent align="start">
           <DropdownMenuItem onClick={onEdit}>
             <Pencil className="h-4 w-4" />
             <span>ערוך</span>
