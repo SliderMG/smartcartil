@@ -74,8 +74,8 @@ type Item = {
 };
 
 const CATEGORIES: { key: Category; label: string; emoji: string }[] = [
-  { key: "market", label: "שוק", emoji: "🥬" },
   { key: "supermarket", label: "סופר", emoji: "🛒" },
+  { key: "market", label: "שוק", emoji: "🥬" },
   { key: "general", label: "כללי", emoji: "🧺" },
 ];
 
@@ -102,7 +102,7 @@ function HomePage() {
 function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [category, setCategory] = useState<Category>("market");
+  const [category, setCategory] = useState<Category>("supermarket");
   const [newName, setNewName] = useState("");
   const [newQty, setNewQty] = useState("");
   const [newNote, setNewNote] = useState("");
