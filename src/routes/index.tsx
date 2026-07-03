@@ -300,6 +300,16 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       .filter((i) => (q ? i.name.toLowerCase().includes(q) || (i.note ?? "").toLowerCase().includes(q) : true));
   }, [items, category, search]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<Category, number> = { supermarket: 0, market: 0, general: 0 };
+    for (const item of items) {
+      if (!item.is_purchased) {
+        counts[item.category] = (counts[item.category] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [items]);
+
   const remaining = filtered.filter((i) => !i.is_purchased).length;
   const purchased = filtered.filter((i) => i.is_purchased).length;
 
