@@ -74,8 +74,8 @@ type Item = {
 };
 
 const CATEGORIES: { key: Category; label: string; emoji: string }[] = [
-  { key: "market", label: "שוק", emoji: "🥬" },
   { key: "supermarket", label: "סופר", emoji: "🛒" },
+  { key: "market", label: "שוק", emoji: "🥬" },
   { key: "general", label: "כללי", emoji: "🧺" },
 ];
 
@@ -102,7 +102,7 @@ function HomePage() {
 function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [category, setCategory] = useState<Category>("market");
+  const [category, setCategory] = useState<Category>("supermarket");
   const [newName, setNewName] = useState("");
   const [newQty, setNewQty] = useState("");
   const [newNote, setNewNote] = useState("");
@@ -300,6 +300,16 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       .filter((i) => (q ? i.name.toLowerCase().includes(q) || (i.note ?? "").toLowerCase().includes(q) : true));
   }, [items, category, search]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<Category, number> = { supermarket: 0, market: 0, general: 0 };
+    for (const item of items) {
+      if (!item.is_purchased) {
+        counts[item.category] = (counts[item.category] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [items]);
+
   const remaining = filtered.filter((i) => !i.is_purchased).length;
   const purchased = filtered.filter((i) => i.is_purchased).length;
 
@@ -493,19 +503,34 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
         <div className="grid grid-cols-3 gap-2 rounded-2xl bg-card p-1.5 shadow-[var(--shadow-card)] border border-border/60">
           {CATEGORIES.map((c) => {
             const active = category === c.key;
+            const count = categoryCounts[c.key];
             return (
               <button
                 key={c.key}
                 onClick={() => setCategory(c.key)}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2.5 text-sm font-semibold transition-all",
+                  "relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2.5 text-sm font-semibold transition-all",
                   active
                     ? "bg-[image:var(--gradient-primary)] text-primary-foreground shadow-md"
                     : "text-foreground/70 hover:bg-muted"
                 )}
               >
                 <span className="text-lg leading-none">{c.emoji}</span>
-                <span>{c.label}</span>
+                <span className="flex items-center gap-1">
+                  {c.label}
+                  {count > 0 && (
+                    <span
+                      className={cn(
+                        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold",
+                        active
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-primary/10 text-primary"
+                      )}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
