@@ -860,6 +860,16 @@ function ItemRow({
         {item.is_purchased && <Check className="h-5 w-5" strokeWidth={3} />}
       </button>
 
+      <div
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xl",
+          item.is_purchased && "grayscale opacity-60"
+        )}
+        aria-hidden
+      >
+        {getProductEmoji(item.name)}
+      </div>
+
       <div className="min-w-0 flex-1">
         <div
           className={cn(
