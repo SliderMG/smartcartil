@@ -54,6 +54,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { getProductEmoji } from "@/lib/product-emoji";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
