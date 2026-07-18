@@ -192,10 +192,12 @@ export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 function CouponCard({
   coupon,
   onView,
+  onEdit,
   onDelete,
 }: {
   coupon: Coupon;
   onView: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -233,6 +235,9 @@ function CouponCard({
           <Button variant="ghost" size="sm" className="h-8 w-8 rounded-full p-0" onClick={onView} aria-label="צפייה">
             <Eye className="h-4 w-4" />
           </Button>
+          <Button variant="ghost" size="sm" className="h-8 w-8 rounded-full p-0 text-primary hover:bg-primary/10 hover:text-primary" onClick={onEdit} aria-label="ערוך">
+            <Pencil className="h-4 w-4" />
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -247,6 +252,7 @@ function CouponCard({
     </li>
   );
 }
+
 
 function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
