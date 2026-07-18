@@ -12,6 +12,7 @@ import {
   X,
   Store,
   Eye,
+  Pencil,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect } from "react";
