@@ -60,7 +60,8 @@ const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif
 
 export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const qc = useQueryClient();
-  const [addOpen, setAddOpen] = useState(false);
+  const [formCoupon, setFormCoupon] = useState<Coupon | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [viewCoupon, setViewCoupon] = useState<Coupon | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Coupon | null>(null);
 
