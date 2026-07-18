@@ -76,6 +76,21 @@ export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChan
     enabled: open,
   });
 
+  useEffect(() => {
+    if (!open) return;
+    const channel = supabase
+      .channel("coupons-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "coupons" },
+        () => qc.invalidateQueries({ queryKey: ["coupons"] })
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [open, qc]);
+
   const deleteMut = useMutation({
     mutationFn: async (c: Coupon) => {
       if (c.image_path) {
