@@ -153,6 +153,7 @@ export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChan
                     key={c.id}
                     coupon={c}
                     onView={() => setViewCoupon(c)}
+                    onEdit={() => { setFormCoupon(c); setFormOpen(true); }}
                     onDelete={() => setConfirmDelete(c)}
                   />
                 ))}
@@ -162,7 +163,7 @@ export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         </SheetContent>
       </Sheet>
 
-      <AddCouponDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      <CouponFormDialog open={formOpen} coupon={formCoupon} onClose={() => setFormOpen(false)} />
       <ViewCouponDialog coupon={viewCoupon} onClose={() => setViewCoupon(null)} />
 
       <AlertDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
