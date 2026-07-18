@@ -254,26 +254,59 @@ function CouponCard({
 }
 
 
-function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function CouponFormDialog({
+  open,
+  coupon,
+  onClose,
+}: {
+  open: boolean;
+  coupon: Coupon | null;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
+  const isEdit = !!coupon;
   const [businessName, setBusinessName] = useState("");
   const [code, setCode] = useState("");
   const [credit, setCredit] = useState("");
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [existingImagePath, setExistingImagePath] = useState<string | null>(null);
+  const [removeExistingImage, setRemoveExistingImage] = useState(false);
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const reset = () => {
-    setBusinessName("");
-    setCode("");
-    setCredit("");
-    setNote("");
-    setFile(null);
-  };
+  useEffect(() => {
+    if (!open) return;
+    if (coupon) {
+      setBusinessName(coupon.business_name);
+      setCode(coupon.code ?? "");
+      setCredit(coupon.credit_amount != null ? String(coupon.credit_amount) : "");
+      setNote(coupon.note ?? "");
+      setExistingImagePath(coupon.image_path);
+      setRemoveExistingImage(false);
+      setFile(null);
+      if (coupon.image_path) {
+        supabase.storage
+          .from("coupons")
+          .createSignedUrl(coupon.image_path, 3600)
+          .then(({ data }) => setExistingImageUrl(data?.signedUrl ?? null));
+      } else {
+        setExistingImageUrl(null);
+      }
+    } else {
+      setBusinessName("");
+      setCode("");
+      setCredit("");
+      setNote("");
+      setFile(null);
+      setExistingImagePath(null);
+      setExistingImageUrl(null);
+      setRemoveExistingImage(false);
+    }
+  }, [open, coupon]);
 
   const handleClose = () => {
     if (saving) return;
-    reset();
     onClose();
   };
 
@@ -291,6 +324,7 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
       return;
     }
     setFile(f);
+    setRemoveExistingImage(true);
   };
 
   const handleSave = async () => {
@@ -308,7 +342,8 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
       toast.error("סכום זיכוי לא תקין");
       return;
     }
-    if (!code.trim() && creditNum == null && !file) {
+    const keepingImage = !!existingImagePath && !removeExistingImage;
+    if (!code.trim() && creditNum == null && !file && !keepingImage) {
       toast.error("הוסף לפחות קוד, סכום זיכוי או תמונה");
       return;
     }
@@ -318,47 +353,72 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error("not authed");
 
-      let imagePath: string | null = null;
+      let newImagePath: string | null = null;
       if (file) {
         const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-        imagePath = `${u.user.id}/${crypto.randomUUID()}.${ext}`;
+        newImagePath = `${u.user.id}/${crypto.randomUUID()}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("coupons")
-          .upload(imagePath, file, { contentType: file.type, upsert: false });
+          .upload(newImagePath, file, { contentType: file.type, upsert: false });
         if (upErr) throw upErr;
       }
 
-      const { data: hidData, error: hErr } = await supabase.rpc("ensure_household");
-      if (hErr || !hidData) throw hErr ?? new Error("no household");
+      const finalImagePath = file
+        ? newImagePath
+        : removeExistingImage
+          ? null
+          : existingImagePath;
 
-      const { error } = await supabase.from("coupons").insert({
-        user_id: u.user.id,
-        household_id: hidData as string,
-        business_name: name,
-        code: code.trim() || null,
-        credit_amount: creditNum,
-        image_path: imagePath,
-        note: note.trim() || null,
-      });
-      if (error) throw error;
+      if (isEdit && coupon) {
+        const { error } = await supabase
+          .from("coupons")
+          .update({
+            business_name: name,
+            code: code.trim() || null,
+            credit_amount: creditNum,
+            image_path: finalImagePath,
+            note: note.trim() || null,
+          })
+          .eq("id", coupon.id);
+        if (error) throw error;
+        if (existingImagePath && existingImagePath !== finalImagePath) {
+          await supabase.storage.from("coupons").remove([existingImagePath]);
+        }
+        toast.success("הקופון עודכן");
+      } else {
+        const { data: hidData, error: hErr } = await supabase.rpc("ensure_household");
+        if (hErr || !hidData) throw hErr ?? new Error("no household");
+
+        const { error } = await supabase.from("coupons").insert({
+          user_id: u.user.id,
+          household_id: hidData as string,
+          business_name: name,
+          code: code.trim() || null,
+          credit_amount: creditNum,
+          image_path: finalImagePath,
+          note: note.trim() || null,
+        });
+        if (error) throw error;
+        toast.success("הקופון נשמר");
+      }
 
       qc.invalidateQueries({ queryKey: ["coupons"] });
-      toast.success("הקופון נשמר");
-      reset();
       onClose();
     } catch (e) {
       console.error(e);
-      toast.error("שגיאה בשמירת הקופון");
+      toast.error(isEdit ? "שגיאה בעדכון הקופון" : "שגיאה בשמירת הקופון");
     } finally {
       setSaving(false);
     }
   };
 
+  const showingExistingImage = !!existingImagePath && !removeExistingImage && !file;
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
       <DialogContent dir="rtl" className="max-w-md max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>קופון חדש</DialogTitle>
+          <DialogTitle>{isEdit ? "עריכת קופון" : "קופון חדש"}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -390,6 +450,28 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
                 <button
                   type="button"
                   onClick={() => setFile(null)}
+                  className="absolute top-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 shadow-md hover:bg-background"
+                  aria-label="הסר תמונה"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : showingExistingImage ? (
+              <div className="relative rounded-xl border border-border overflow-hidden">
+                {existingImageUrl ? (
+                  <img
+                    src={existingImageUrl}
+                    alt="תמונת קופון"
+                    className="w-full h-40 object-contain bg-muted"
+                  />
+                ) : (
+                  <div className="flex h-40 items-center justify-center bg-muted">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRemoveExistingImage(true)}
                   className="absolute top-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 shadow-md hover:bg-background"
                   aria-label="הסר תמונה"
                 >
@@ -456,13 +538,14 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
             ביטול
           </Button>
           <Button onClick={handleSave} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "שמור קופון"}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : isEdit ? "עדכן קופון" : "שמור קופון"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
 
 function ViewCouponDialog({ coupon, onClose }: { coupon: Coupon | null; onClose: () => void }) {
   const { data: signedUrl } = useQuery({
