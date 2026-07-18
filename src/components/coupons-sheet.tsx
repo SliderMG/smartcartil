@@ -14,6 +14,7 @@ import {
   Eye,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,6 +75,21 @@ export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChan
     },
     enabled: open,
   });
+
+  useEffect(() => {
+    if (!open) return;
+    const channel = supabase
+      .channel("coupons-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "coupons" },
+        () => qc.invalidateQueries({ queryKey: ["coupons"] })
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [open, qc]);
 
   const deleteMut = useMutation({
     mutationFn: async (c: Coupon) => {
@@ -303,8 +319,12 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
         if (upErr) throw upErr;
       }
 
+      const { data: hidData, error: hErr } = await supabase.rpc("ensure_household");
+      if (hErr || !hidData) throw hErr ?? new Error("no household");
+
       const { error } = await supabase.from("coupons").insert({
         user_id: u.user.id,
+        household_id: hidData as string,
         business_name: name,
         code: code.trim() || null,
         credit_amount: creditNum,

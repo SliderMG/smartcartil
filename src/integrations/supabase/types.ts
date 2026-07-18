@@ -20,6 +20,7 @@ export type Database = {
           code: string | null
           created_at: string
           credit_amount: number | null
+          household_id: string
           id: string
           image_path: string | null
           note: string | null
@@ -31,6 +32,7 @@ export type Database = {
           code?: string | null
           created_at?: string
           credit_amount?: number | null
+          household_id: string
           id?: string
           image_path?: string | null
           note?: string | null
@@ -42,13 +44,22 @@ export type Database = {
           code?: string | null
           created_at?: string
           credit_amount?: number | null
+          household_id?: string
           id?: string
           image_path?: string | null
           note?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "coupons_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       household_invites: {
         Row: {
