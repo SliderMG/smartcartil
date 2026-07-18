@@ -124,7 +124,7 @@ export function CouponsSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 
           <div className="px-5 py-3">
             <Button
-              onClick={() => setAddOpen(true)}
+              onClick={() => { setFormCoupon(null); setFormOpen(true); }}
               className="w-full h-12 rounded-xl font-semibold"
               size="lg"
             >
