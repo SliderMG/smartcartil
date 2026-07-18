@@ -304,8 +304,12 @@ function AddCouponDialog({ open, onClose }: { open: boolean; onClose: () => void
         if (upErr) throw upErr;
       }
 
+      const { data: hidData, error: hErr } = await supabase.rpc("ensure_household");
+      if (hErr || !hidData) throw hErr ?? new Error("no household");
+
       const { error } = await supabase.from("coupons").insert({
         user_id: u.user.id,
+        household_id: hidData as string,
         business_name: name,
         code: code.trim() || null,
         credit_amount: creditNum,
