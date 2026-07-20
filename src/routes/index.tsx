@@ -55,6 +55,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { getProductEmoji } from "@/lib/product-emoji";
+import { getProductGroup, type ProductGroup } from "@/lib/product-group";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -300,6 +307,22 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       .filter((i) => i.category === category)
       .filter((i) => (q ? i.name.toLowerCase().includes(q) || (i.note ?? "").toLowerCase().includes(q) : true));
   }, [items, category, search]);
+
+  const groupedFiltered = useMemo(() => {
+    const map = new Map<string, { group: ProductGroup; items: Item[] }>();
+    for (const it of filtered) {
+      const g = getProductGroup(it.name);
+      const entry = map.get(g.key);
+      if (entry) entry.items.push(it);
+      else map.set(g.key, { group: g, items: [it] });
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.group.order !== b.group.order) return a.group.order - b.group.order;
+      return a.group.label.localeCompare(b.group.label, "he");
+    });
+  }, [filtered]);
+
+  const openGroupKeys = useMemo(() => groupedFiltered.map((g) => g.group.key), [groupedFiltered]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<Category, number> = { supermarket: 0, market: 0, general: 0 };
@@ -622,14 +645,14 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           )}
         </div>
 
-        {/* List */}
-        <ul className="mt-3 space-y-2">
+        {/* List — grouped by product type */}
+        <div className="mt-3">
           {isLoading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
           ) : filtered.length === 0 ? (
-            <li className="rounded-2xl bg-card p-8 text-center border border-dashed border-border">
+            <div className="rounded-2xl bg-card p-8 text-center border border-dashed border-border">
               <div className="text-4xl">🧺</div>
               <p className="mt-3 text-sm text-muted-foreground">
                 {search ? "לא נמצאו מוצרים" : "אין עדיין מוצרים כאן"}
@@ -639,21 +662,77 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
                   הוסף מוצר כדי להתחיל
                 </p>
               )}
-            </li>
+            </div>
           ) : (
-            filtered.map((item) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                onToggle={() => toggleMut.mutate(item)}
-                onDelete={() => setConfirmDelete(item)}
-                onEdit={() => setEditItem(item)}
-                onDuplicate={(target) => duplicateMut.mutate({ item, toCategory: target })}
-              />
-            ))
+            <Accordion
+              type="multiple"
+              defaultValue={openGroupKeys}
+              key={openGroupKeys.join("|")}
+              className="space-y-2"
+            >
+              {groupedFiltered.map(({ group, items: groupItems }) => {
+                const total = groupItems.length;
+                const bought = groupItems.filter((i) => i.is_purchased).length;
+                const allBought = bought === total;
+                return (
+                  <AccordionItem
+                    key={group.key}
+                    value={group.key}
+                    className="rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)] overflow-hidden"
+                  >
+                    <AccordionTrigger className="px-3 py-3 hover:no-underline">
+                      <div className="flex flex-1 items-center gap-3 min-w-0">
+                        <div
+                          className={cn(
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg",
+                            allBought ? "bg-primary text-primary-foreground" : "bg-primary-soft"
+                          )}
+                          aria-hidden
+                        >
+                          {allBought ? <Check className="h-5 w-5" strokeWidth={3} /> : group.emoji}
+                        </div>
+                        <div className="min-w-0 flex-1 text-right">
+                          <div className="truncate text-sm font-bold text-foreground">
+                            {group.label}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {allBought ? "הכול נקנה 🎉" : `${bought} מתוך ${total} נקנו`}
+                          </div>
+                        </div>
+                        <span
+                          className={cn(
+                            "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold shrink-0",
+                            allBought
+                              ? "bg-primary/15 text-primary"
+                              : "bg-primary text-primary-foreground"
+                          )}
+                        >
+                          {total - bought}
+                        </span>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="px-2 pb-2 pt-0">
+                      <ul className="space-y-2">
+                        {groupItems.map((item) => (
+                          <ItemRow
+                            key={item.id}
+                            item={item}
+                            onToggle={() => toggleMut.mutate(item)}
+                            onDelete={() => setConfirmDelete(item)}
+                            onEdit={() => setEditItem(item)}
+                            onDuplicate={(target) => duplicateMut.mutate({ item, toCategory: target })}
+                          />
+                        ))}
+                      </ul>
+                    </AccordionContent>
+                  </AccordionItem>
+                );
+              })}
+            </Accordion>
           )}
-        </ul>
+        </div>
       </main>
+
 
       {/* Footer credit */}
       <footer className="mt-6 pb-6 text-center">
