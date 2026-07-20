@@ -55,6 +55,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { getProductEmoji } from "@/lib/product-emoji";
+import { getProductGroup, type ProductGroup } from "@/lib/product-group";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
