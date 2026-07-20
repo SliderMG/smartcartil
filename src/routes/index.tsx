@@ -308,6 +308,22 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       .filter((i) => (q ? i.name.toLowerCase().includes(q) || (i.note ?? "").toLowerCase().includes(q) : true));
   }, [items, category, search]);
 
+  const groupedFiltered = useMemo(() => {
+    const map = new Map<string, { group: ProductGroup; items: Item[] }>();
+    for (const it of filtered) {
+      const g = getProductGroup(it.name);
+      const entry = map.get(g.key);
+      if (entry) entry.items.push(it);
+      else map.set(g.key, { group: g, items: [it] });
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.group.order !== b.group.order) return a.group.order - b.group.order;
+      return a.group.label.localeCompare(b.group.label, "he");
+    });
+  }, [filtered]);
+
+  const openGroupKeys = useMemo(() => groupedFiltered.map((g) => g.group.key), [groupedFiltered]);
+
   const categoryCounts = useMemo(() => {
     const counts: Record<Category, number> = { supermarket: 0, market: 0, general: 0 };
     for (const item of items) {
