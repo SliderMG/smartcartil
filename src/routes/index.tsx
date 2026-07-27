@@ -666,8 +666,6 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           ) : (
             <Accordion
               type="multiple"
-              defaultValue={openGroupKeys}
-              key={openGroupKeys.join("|")}
               className="space-y-2"
             >
               {groupedFiltered.map(({ group, items: groupItems }) => {
