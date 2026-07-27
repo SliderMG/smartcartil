@@ -322,7 +322,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     });
   }, [filtered]);
 
-  const openGroupKeys = useMemo(() => groupedFiltered.map((g) => g.group.key), [groupedFiltered]);
+  
 
   const categoryCounts = useMemo(() => {
     const counts: Record<Category, number> = { supermarket: 0, market: 0, general: 0 };
