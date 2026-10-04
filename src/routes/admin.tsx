@@ -1,12 +1,24 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, Loader2, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Loader2, ShieldCheck, Trash2, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { listAllUsers } from "@/lib/admin.functions";
+import { listAllUsers, type AdminUserRow } from "@/lib/admin.functions";
+import { getUserLinks, deleteUsers } from "@/lib/admin-users.functions";
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
@@ -20,6 +32,7 @@ function AdminPage() {
   const navigate = useNavigate();
   const { data: isAdmin, isLoading: roleLoading } = useIsAdmin(user?.id);
   const fetchUsers = useServerFn(listAllUsers);
+  const [target, setTarget] = useState<AdminUserRow | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ["admin", "users"],
@@ -95,7 +108,7 @@ function AdminPage() {
               {(usersQuery.data ?? []).map((u) => (
                 <li
                   key={u.id}
-                  className="grid grid-cols-1 gap-1 px-4 py-3 text-sm sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center sm:gap-3"
+                  className="grid grid-cols-1 gap-1 px-4 py-3 text-sm sm:grid-cols-[1fr_1fr_auto_auto_auto] sm:items-center sm:gap-3"
                 >
                   <span className="truncate font-medium">{u.email ?? "—"}</span>
                   <span className="truncate text-muted-foreground">{u.full_name ?? "—"}</span>
@@ -107,6 +120,19 @@ function AdminPage() {
                       ? new Date(u.last_sign_in_at).toLocaleDateString("he-IL")
                       : "—"}
                   </span>
+                  {u.id !== user.id ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                      aria-label="מחק משתמש"
+                      onClick={() => setTarget(u)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <span className="w-8" />
+                  )}
                 </li>
               ))}
               {usersQuery.data?.length === 0 && (
@@ -118,6 +144,96 @@ function AdminPage() {
           </div>
         )}
       </section>
+      <DeleteUserDialog target={target} onClose={() => setTarget(null)} />
     </main>
+  );
+}
+
+function DeleteUserDialog({ target, onClose }: { target: AdminUserRow | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const fetchLinks = useServerFn(getUserLinks);
+  const doDelete = useServerFn(deleteUsers);
+  const [alsoDelete, setAlsoDelete] = useState<Record<string, boolean>>({});
+  const [block, setBlock] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const links = useQuery({
+    queryKey: ["admin", "links", target?.id],
+    enabled: !!target,
+    queryFn: () => fetchLinks({ data: { userId: target!.id } }),
+  });
+
+  useEffect(() => {
+    setAlsoDelete({});
+    setBlock(false);
+  }, [target?.id]);
+
+  const confirm = async () => {
+    if (!target) return;
+    setBusy(true);
+    try {
+      const ids = [target.id, ...Object.keys(alsoDelete).filter((k) => alsoDelete[k])];
+      await doDelete({ data: { userIds: ids, blockEmails: block } });
+      toast.success(ids.length > 1 ? `נמחקו ${ids.length} חשבונות` : "החשבון נמחק");
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      onClose();
+    } catch (e) {
+      toast.error("שגיאה במחיקה: " + (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AlertDialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+      <AlertDialogContent dir="rtl" className="max-w-[calc(100vw-2rem)] sm:max-w-md">
+        <AlertDialogHeader className="text-right sm:text-right">
+          <AlertDialogTitle>מחיקת משתמש</AlertDialogTitle>
+          <AlertDialogDescription className="break-all">
+            למחוק את החשבון <b>{target?.email}</b>? הפעולה אינה הפיכה.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        <div className="space-y-4 text-sm">
+          {links.isLoading ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> בודק חשבונות מקושרים...
+            </div>
+          ) : (links.data?.length ?? 0) > 0 ? (
+            <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
+              <p className="mb-2 font-medium">
+                החשבון מקושר לעגלה משותפת עם {links.data!.length} משתמשים נוספים. למחוק גם אותם?
+              </p>
+              <div className="space-y-2">
+                {links.data!.map((l) => (
+                  <label key={l.id} className="flex items-center gap-2">
+                    <Checkbox
+                      checked={!!alsoDelete[l.id]}
+                      onCheckedChange={(v) => setAlsoDelete((s) => ({ ...s, [l.id]: v === true }))}
+                    />
+                    <span className="break-all">{l.email ?? l.id}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">החשבון אינו מקושר למשתמשים נוספים.</p>
+          )}
+
+          <label className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+            <Checkbox checked={block} onCheckedChange={(v) => setBlock(v === true)} className="mt-0.5" />
+            <span>לחסום את כתובת המייל (וגם של המקושרים שנבחרו) מפני רישום מחדש</span>
+          </label>
+        </div>
+
+        <AlertDialogFooter className="gap-2 sm:gap-2">
+          <AlertDialogCancel disabled={busy}>ביטול</AlertDialogCancel>
+          <Button variant="destructive" disabled={busy || links.isLoading} onClick={confirm}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            מחק
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
