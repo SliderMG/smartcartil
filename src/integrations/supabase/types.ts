@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      blocked_emails: {
+        Row: {
+          blocked_by: string | null
+          created_at: string
+          email: string
+        }
+        Insert: {
+          blocked_by?: string | null
+          created_at?: string
+          email: string
+        }
+        Update: {
+          blocked_by?: string | null
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
       coupons: {
         Row: {
           business_name: string
