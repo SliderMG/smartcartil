@@ -629,23 +629,22 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2 text-sm">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <span className="text-muted-foreground">
-              נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
-            </span>
+        <div className="mt-3 flex items-center justify-between gap-2 px-1">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
+            <span className="truncate text-muted-foreground">נשארו לקנייה:</span>
+            <span className="shrink-0 font-bold text-foreground">{remaining}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {filtered.length > 0 && (
               <Button
                 onClick={() => setFlatView((v) => !v)}
                 variant="outline"
                 size="sm"
                 aria-pressed={flatView}
-                className="h-9 rounded-full gap-1.5 font-semibold bg-card"
+                className="h-8 min-w-[6.5rem] rounded-full gap-1 px-2 text-xs font-semibold bg-card sm:px-2.5"
               >
-                {flatView ? <Layers className="h-4 w-4" /> : <List className="h-4 w-4" />}
+                {flatView ? <Layers className="h-3.5 w-3.5" /> : <List className="h-3.5 w-3.5" />}
                 <span>{flatView ? "לפי קטגוריות" : "כל המוצרים"}</span>
               </Button>
             )}
@@ -653,9 +652,9 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
               <Button
                 onClick={handleShare}
                 size="sm"
-                className="h-9 rounded-full gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
+                className="h-8 rounded-full gap-1 px-2 text-xs font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95 sm:px-2.5"
               >
-                <Share2 className="h-4 w-4" />
+                <Share2 className="h-3.5 w-3.5" />
                 <span>שתף רשימה</span>
               </Button>
             )}
