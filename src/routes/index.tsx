@@ -84,6 +84,12 @@ type Item = {
   updated_at: string;
 };
 
+const APP_INSTALL_URL = "https://smartcartil.lovable.app";
+
+const APP_SHARE_INTRO = `👨‍👩‍👧‍👦 היי, מה קורה? אתם חייבים לראות את האפליקציה הזו לעגלת קניות חכמה.
+ככה לא שוכחים אף פעם מה לקנות בסופר (והאישה לא כועסת).
+לאחר כניסה ללינק, תלחצו למעלה על התקנת האפליקציה ושתפו אותה עם בן משפחה`;
+
 const CATEGORIES: { key: Category; label: string; emoji: string }[] = [
   { key: "supermarket", label: "סופר", emoji: "🛒" },
   { key: "market", label: "שוק", emoji: "🥬" },
@@ -434,6 +440,24 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   };
 
+  const handleShareApp = async () => {
+    const url = APP_INSTALL_URL;
+    const intro = APP_SHARE_INTRO;
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({ title: "קניה חכמה", text: intro, url });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(`${intro}\n${url}`)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   const displayName = userName || userEmail.split("@")[0];
   const hasSomethingToShare = filtered.some((i) => !i.is_purchased);
 
@@ -766,6 +790,19 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
         >
           פותח על-ידי מוטי גרופר
         </a>
+
+        <div className="mt-3 flex justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleShareApp}
+            className="h-8 gap-1.5 rounded-full border-primary/25 bg-card/70 px-3 text-xs text-primary shadow-sm hover:bg-primary-soft"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            שיתוף אפליקציה
+          </Button>
+        </div>
       </footer>
 
       {/* Delete confirm */}
