@@ -1016,7 +1016,7 @@ function ItemRow({
           {otherCategories.map((c) => (
             <DropdownMenuItem key={c.key} onClick={() => onDuplicate(c.key)}>
               <Copy className="h-4 w-4" />
-              <span>שכפל ל{c.label}</span>
+              <span>העבר ל{c.label}</span>
             </DropdownMenuItem>
           ))}
           <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
