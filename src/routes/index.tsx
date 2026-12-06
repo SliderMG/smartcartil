@@ -445,14 +445,14 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     const intro = APP_SHARE_INTRO;
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
-        await navigator.share({ title: "קניה חכמה", text: intro, url });
+        await navigator.share({ title: "קניה חכמה", text: `${intro}\n\n`, url });
         return;
       } catch (err) {
         if ((err as Error)?.name === "AbortError") return;
       }
     }
     window.open(
-      `https://wa.me/?text=${encodeURIComponent(`${intro}\n${url}`)}`,
+      `https://wa.me/?text=${encodeURIComponent(`${intro}\n\n${url}`)}`,
       "_blank",
       "noopener,noreferrer",
     );
