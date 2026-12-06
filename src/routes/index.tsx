@@ -19,6 +19,8 @@ import {
   Users,
   Link2,
   ShieldCheck,
+  List,
+  Layers,
 } from "lucide-react";
 
 import { CouponsSheet } from "@/components/coupons-sheet";
@@ -118,6 +120,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Item | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [flatView, setFlatView] = useState(false);
   const { canInstall, showIOSHint, showInstallButton, isIOS, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -626,23 +629,37 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
           )}
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2 px-1">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2 text-sm">
             <Sparkles className="h-4 w-4 text-primary" />
             <span className="text-muted-foreground">
               נשארו לקנייה: <span className="font-bold text-foreground">{remaining}</span>
             </span>
           </div>
-          {hasSomethingToShare && (
-            <Button
-              onClick={handleShare}
-              size="sm"
-              className="h-9 rounded-full gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
-            >
-              <Share2 className="h-4 w-4" />
-              <span>שתף רשימה</span>
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {filtered.length > 0 && (
+              <Button
+                onClick={() => setFlatView((v) => !v)}
+                variant="outline"
+                size="sm"
+                aria-pressed={flatView}
+                className="h-9 rounded-full gap-1.5 font-semibold bg-card"
+              >
+                {flatView ? <Layers className="h-4 w-4" /> : <List className="h-4 w-4" />}
+                <span>{flatView ? "לפי קטגוריות" : "כל המוצרים"}</span>
+              </Button>
+            )}
+            {hasSomethingToShare && (
+              <Button
+                onClick={handleShare}
+                size="sm"
+                className="h-9 rounded-full gap-1.5 font-semibold bg-[image:var(--gradient-primary)] hover:opacity-95"
+              >
+                <Share2 className="h-4 w-4" />
+                <span>שתף רשימה</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* List — grouped by product type */}
@@ -663,6 +680,19 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
                 </p>
               )}
             </div>
+          ) : flatView ? (
+            <ul className="space-y-2">
+              {filtered.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  onToggle={() => toggleMut.mutate(item)}
+                  onDelete={() => setConfirmDelete(item)}
+                  onEdit={() => setEditItem(item)}
+                  onDuplicate={(target) => duplicateMut.mutate({ item, toCategory: target })}
+                />
+              ))}
+            </ul>
           ) : (
             <Accordion
               type="multiple"
