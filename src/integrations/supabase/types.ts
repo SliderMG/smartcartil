@@ -20,6 +20,7 @@ export type Database = {
           created_at: string
           email: string
         }
+        ComputedFields: never
         Insert: {
           blocked_by?: string | null
           created_at?: string
@@ -45,6 +46,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           business_name: string
           code?: string | null
@@ -87,6 +89,7 @@ export type Database = {
           household_id: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -117,6 +120,7 @@ export type Database = {
           joined_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           household_id: string
           joined_at?: string
@@ -145,6 +149,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -174,6 +179,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -215,6 +221,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -235,8 +242,11 @@ export type Database = {
     }
     Functions: {
       accept_household_invite: { Args: { _token: string }; Returns: string }
-      create_household_invite: { Args: never; Returns: string }
-      ensure_household: { Args: never; Returns: string }
+      create_household_invite: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      ensure_household: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
