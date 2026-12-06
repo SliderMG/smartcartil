@@ -11,6 +11,7 @@ import {
   Pencil,
   LogOut,
   Copy,
+  ArrowRightLeft,
   Loader2,
   Sparkles,
   Download,
@@ -265,26 +266,20 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
     onError: () => toast.error("שגיאה בעדכון"),
   });
 
-  const duplicateMut = useMutation({
+  const moveMut = useMutation({
     mutationFn: async ({ item, toCategory }: { item: Item; toCategory: Category }) => {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("not authenticated");
-      if (!householdId) throw new Error("household not ready");
-      const { error } = await supabase.from("shopping_items").insert({
-        user_id: u.user.id,
-        household_id: householdId,
-        category: toCategory,
-        name: item.name,
-        quantity: item.quantity,
-        note: item.note,
-      });
+      const { error } = await supabase
+        .from("shopping_items")
+        .update({ category: toCategory })
+        .eq("id", item.id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, { toCategory }) => {
       qc.invalidateQueries({ queryKey: ["items"] });
-      toast.success("המוצר שוכפל");
+      const label = CATEGORIES.find((c) => c.key === toCategory)?.label ?? toCategory;
+      toast.success(`המוצר הועבר ל${label}`);
     },
-    onError: () => toast.error("שגיאה בשכפול"),
+    onError: () => toast.error("שגיאה בהעברה"),
   });
 
   const clearPurchasedMut = useMutation({
@@ -688,7 +683,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
                   onToggle={() => toggleMut.mutate(item)}
                   onDelete={() => setConfirmDelete(item)}
                   onEdit={() => setEditItem(item)}
-                  onDuplicate={(target) => duplicateMut.mutate({ item, toCategory: target })}
+                  onMove={(target) => moveMut.mutate({ item, toCategory: target })}
                 />
               ))}
             </ul>
@@ -747,7 +742,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
                             onToggle={() => toggleMut.mutate(item)}
                             onDelete={() => setConfirmDelete(item)}
                             onEdit={() => setEditItem(item)}
-                            onDuplicate={(target) => duplicateMut.mutate({ item, toCategory: target })}
+                            onMove={(target) => moveMut.mutate({ item, toCategory: target })}
                           />
                         ))}
                       </ul>
@@ -937,13 +932,13 @@ function ItemRow({
   onToggle,
   onDelete,
   onEdit,
-  onDuplicate,
+  onMove,
 }: {
   item: Item;
   onToggle: () => void;
   onDelete: () => void;
   onEdit: () => void;
-  onDuplicate: (target: Category) => void;
+  onMove: (target: Category) => void;
 }) {
   const otherCategories = CATEGORIES.filter((c) => c.key !== item.category);
   return (
@@ -1014,8 +1009,8 @@ function ItemRow({
             <span>ערוך</span>
           </DropdownMenuItem>
           {otherCategories.map((c) => (
-            <DropdownMenuItem key={c.key} onClick={() => onDuplicate(c.key)}>
-              <Copy className="h-4 w-4" />
+            <DropdownMenuItem key={c.key} onClick={() => onMove(c.key)}>
+              <ArrowRightLeft className="h-4 w-4" />
               <span>העבר ל{c.label}</span>
             </DropdownMenuItem>
           ))}
