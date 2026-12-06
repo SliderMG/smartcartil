@@ -87,7 +87,9 @@ type Item = {
 const APP_INSTALL_URL = "https://smartcartil.lovable.app";
 
 const APP_SHARE_INTRO = `👨‍👩‍👧‍👦 היי, מה קורה? אתם חייבים לראות את האפליקציה הזו לעגלת קניות חכמה.
+
 ככה לא שוכחים אף פעם מה לקנות בסופר (והאישה לא כועסת).
+
 לאחר כניסה ללינק, תלחצו למעלה על התקנת האפליקציה ושתפו אותה עם בן משפחה`;
 
 const CATEGORIES: { key: Category; label: string; emoji: string }[] = [
