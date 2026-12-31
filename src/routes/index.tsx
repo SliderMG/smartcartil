@@ -28,6 +28,8 @@ import { CouponsSheet } from "@/components/coupons-sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useHousehold } from "@/hooks/use-household";
+import { useShoppingCompletion } from "@/hooks/use-shopping-completion";
+import { addedProductMessage } from "@/lib/shopping-completion";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 
@@ -68,6 +70,14 @@ import {
 
 export const Route = createFileRoute("/")({
   component: HomePage,
+  head: () => ({ meta: [
+    { title: "קניה חכמה — עגלת קניות משפחתית" },
+    { name: "description", content: "רשימת קניות משותפת למשפחה, קופונים ועדכון בזמן אמת כשמסיימים קניות." },
+    { property: "og:title", content: "קניה חכמה — עגלת קניות משפחתית" },
+    { property: "og:description", content: "קניות משותפות ועדכון בני המשפחה בסיום הקניות." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 type Category = "market" | "supermarket" | "general";
@@ -129,6 +139,7 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Item | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [flatView, setFlatView] = useState(false);
   const { canInstall, showIOSHint, showInstallButton, isIOS, promptInstall } = usePwaInstall();
   const [iosOpen, setIosOpen] = useState(false);
@@ -140,6 +151,8 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
   const [inviteLoading, setInviteLoading] = useState(false);
 
   const { data: householdId } = useHousehold(true);
+  const completion = useShoppingCompletion(householdId);
+  const finishedAt = completion.status.data?.shopping_finished_at ?? null;
   const { user: currentUser } = useAuthUser();
   const { data: isAdmin } = useIsAdmin(currentUser?.id);
 
@@ -219,10 +232,16 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
         note: payload.note.trim() || null,
       });
       if (error) throw error;
+      // Re-read after saving so a completion from another device is not missed.
+      const { data: latest } = await supabase.from("households")
+        .select("shopping_finished_at").eq("id", householdId).single();
+      void qc.invalidateQueries({ queryKey: ["shopping-completion", householdId] });
+      return latest ? latest.shopping_finished_at : finishedAt;
     },
-    onSuccess: () => {
+    onSuccess: (completionTime) => {
       qc.invalidateQueries({ queryKey: ["items"] });
-      toast.success("המוצר נוסף");
+      if (completionTime) toast.info(addedProductMessage(completionTime));
+      else toast.success(addedProductMessage(null));
       setNewName("");
       setNewQty("");
       setNewNote("");
@@ -547,6 +566,42 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pt-4">
+        <section className="mb-4 rounded-2xl border border-border bg-card p-3 shadow-[var(--shadow-card)]">
+          {completion.status.isError ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-destructive">לא ניתן לטעון את סטטוס הקניות</p>
+              <Button variant="outline" size="sm" onClick={() => void completion.status.refetch()}>נסה שוב</Button>
+            </div>
+          ) : finishedAt ? (
+            <div className="space-y-3" role="status" aria-live="polite">
+              <p className="text-sm font-semibold text-primary">🛍️ הקניות הסתיימו</p>
+              <p className="text-sm text-foreground">
+                {completion.status.data?.shopping_finished_name || "אחד מבני המשפחה"} סיים את הקניות ב־{new Date(finishedAt).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}.
+              </p>
+              <p className="text-xs text-muted-foreground">מוצרים שתוסיפו מעכשיו מיועדים לקנייה הבאה.</p>
+              <Button size="sm" variant="outline" disabled={completion.update.isPending} onClick={() => completion.update.mutate(false)}>התחל קניות חדשות</Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <p className="min-w-0 text-xs text-muted-foreground">סיימת לקנות? עדכן את בני המשפחה</p>
+              <Button size="sm" className="shrink-0 rounded-full" disabled={!completion.status.data || completion.update.isPending} onClick={() => setConfirmFinish(true)}>
+                <Check className="h-4 w-4" />סיימתי קניות
+              </Button>
+            </div>
+          )}
+        </section>
+        <AlertDialog open={confirmFinish} onOpenChange={setConfirmFinish}>
+          <AlertDialogContent dir="rtl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>סיימת את הקניות?</AlertDialogTitle>
+              <AlertDialogDescription>כל בני המשפחה יראו שהקניות הסתיימו. המוצרים יישארו ברשימה ללא שינוי, ותוספות חדשות יהיו לקנייה הבאה.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>עדיין קונה</AlertDialogCancel>
+              <AlertDialogAction disabled={completion.update.isPending} onClick={() => completion.update.mutate(true)}>כן, סיימתי קניות</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         {/* Category tabs */}
         <div className="grid grid-cols-3 gap-2 rounded-2xl bg-card p-1.5 shadow-[var(--shadow-card)] border border-border/60">
           {CATEGORIES.map((c) => {

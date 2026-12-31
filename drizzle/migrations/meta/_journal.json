@@ -8,6 +8,13 @@
       "when": 1791109443778,
       "tag": "0000_blocked_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798717971756,
+      "tag": "0001_household_shopping_completion",
+      "breakpoints": true
     }
   ]
 }

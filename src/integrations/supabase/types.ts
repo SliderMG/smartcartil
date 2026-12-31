@@ -147,6 +147,9 @@ export type Database = {
           created_by: string
           id: string
           name: string
+          shopping_finished_at: string | null
+          shopping_finished_by: string | null
+          shopping_finished_name: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -155,6 +158,9 @@ export type Database = {
           created_by: string
           id?: string
           name?: string
+          shopping_finished_at?: string | null
+          shopping_finished_by?: string | null
+          shopping_finished_name?: string | null
           updated_at?: string
         }
         Update: {
@@ -162,6 +168,9 @@ export type Database = {
           created_by?: string
           id?: string
           name?: string
+          shopping_finished_at?: string | null
+          shopping_finished_by?: string | null
+          shopping_finished_name?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -255,6 +264,10 @@ export type Database = {
         Returns: boolean
       }
       is_household_member: { Args: { _household_id: string }; Returns: boolean }
+      set_shopping_completion: {
+        Args: { _finished: boolean; _household_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
