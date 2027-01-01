@@ -575,7 +575,10 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
             <h2 id="server-move-title" className="text-lg font-extrabold">אנחנו עוברים לשרת חדש</h2>
           </div>
           <p className="text-sm font-medium leading-relaxed text-foreground">לחצו על הכפתור, לכניסה לשרת החדש.</p>
-          <p className="text-sm font-bold leading-relaxed text-foreground">(האפליקציה בכתובת זו, תפסיק לעבוד בעוד מספר ימים)</p>
+          <p className="text-sm font-bold leading-relaxed text-foreground">
+            האפליקציה בכתובת זו<br />
+            תפסיק לעבוד בעוד מספר ימים
+          </p>
           <Button asChild className="h-auto min-h-11 w-full whitespace-normal rounded-xl px-4 py-3 font-bold sm:w-auto">
             <a href={NEW_SERVER_URL} target="_blank" rel="noopener noreferrer">
               כניסה לשרת החדש
