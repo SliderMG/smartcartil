@@ -22,6 +22,8 @@ import {
   ShieldCheck,
   List,
   Layers,
+  Megaphone,
+  ExternalLink,
 } from "lucide-react";
 
 import { CouponsSheet } from "@/components/coupons-sheet";
@@ -95,6 +97,7 @@ type Item = {
 };
 
 const APP_INSTALL_URL = "https://smartcartil.lovable.app";
+const NEW_SERVER_URL = "https://smartcartil.duckdns.org";
 
 const APP_SHARE_INTRO = `👨‍👩‍👧‍👦 היי, מה קורה? אתם חייבים לראות את האפליקציה הזו לעגלת קניות חכמה.
 
@@ -566,6 +569,21 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pt-4">
+        <section aria-labelledby="server-move-title" className="mb-4 space-y-4 rounded-2xl border-2 border-primary bg-primary-soft p-4 shadow-[var(--shadow-card)] sm:p-5">
+          <div className="flex items-center gap-2 text-foreground">
+            <Megaphone className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+            <h2 id="server-move-title" className="text-lg font-extrabold">אנחנו עוברים לשרת חדש</h2>
+          </div>
+          <p className="text-sm font-medium leading-relaxed text-foreground">לחצו על הכפתור, לכניסה לשרת החדש.</p>
+          <p className="text-sm font-bold leading-relaxed text-foreground">(האפליקציה בכתובת זו, תפסיק לעבוד בעוד מספר ימים)</p>
+          <Button asChild className="h-auto min-h-11 w-full whitespace-normal rounded-xl px-4 py-3 font-bold sm:w-auto">
+            <a href={NEW_SERVER_URL} target="_blank" rel="noopener noreferrer">
+              כניסה לשרת החדש
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </a>
+          </Button>
+          <a href={NEW_SERVER_URL} target="_blank" rel="noopener noreferrer" dir="ltr" className="block break-all text-left text-sm font-semibold text-foreground underline underline-offset-4">{NEW_SERVER_URL}</a>
+        </section>
         <section className="mb-4 rounded-2xl border border-border bg-card p-3 shadow-[var(--shadow-card)]">
           {completion.status.isError ? (
             <div className="flex items-center justify-between gap-2">
