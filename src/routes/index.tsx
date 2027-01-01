@@ -572,12 +572,16 @@ function ShoppingApp({ userEmail, userName }: { userEmail: string; userName: str
         <section aria-labelledby="server-move-title" className="mb-4 space-y-4 rounded-2xl border-2 border-primary bg-primary-soft p-4 text-center shadow-[var(--shadow-card)] sm:p-5">
           <div className="flex items-center justify-center gap-2 text-foreground">
             <Megaphone className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-            <h2 id="server-move-title" className="text-lg font-extrabold">אנחנו עוברים לשרת חדש</h2>
+            <h2 id="server-move-title" className="text-lg font-extrabold">עברנו לשרת חדש</h2>
           </div>
           <p className="text-sm font-medium leading-relaxed text-foreground">לחצו על הכפתור, לכניסה לשרת החדש.</p>
           <p className="text-sm font-bold leading-relaxed text-foreground">
             האפליקציה בכתובת זו<br />
             תפסיק לעבוד בעוד מספר ימים
+          </p>
+          <p className="text-sm font-bold leading-relaxed text-foreground">
+            יש להסיר את האפליקציה הישנה<br />
+            ולהתקינה מחדש בשרת החדש
           </p>
           <Button asChild className="h-auto min-h-11 w-full whitespace-normal rounded-xl px-4 py-3 font-bold sm:w-auto">
             <a href={NEW_SERVER_URL} target="_blank" rel="noopener noreferrer">
